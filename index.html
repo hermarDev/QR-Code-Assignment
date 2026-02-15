@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Employee Management System</title>
+    <meta name="application-name" content="Employee Hub" />
+    <meta name="theme-color" content="#3b82f6" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="text/javascript" src="jquery.min.js"></script>
+    <script type="text/javascript" src="qrcode.js"></script>
+</head>
+<body>
+    <div class="wrapper">
+        <!-- Header Section -->
+        <div class="header-section">
+            <div class="header-content">
+                <div class="header-title">
+                    <h1>Employee Hub</h1>
+                    <p>Manage and track your workforce efficiently</p>
+                </div>
+                <div class="header-stats">
+                    <div class="stat-item">
+                        <div class="stat-number" id="totalEmployees">0</div>
+                        <div class="stat-label">Total Employees</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="totalDepartments">0</div>
+                        <div class="stat-label">Departments</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Section -->
+        <div class="form-section">
+            <div class="form-title">Add New Employee</div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="firstName">First Name</label>
+                    <input type="text" id="firstName" placeholder="John" />
+                </div>
+                <div class="form-group">
+                    <label for="lastName">Last Name</label>
+                    <input type="text" id="lastName" placeholder="Doe" />
+                </div>
+                <div class="form-group">
+                    <label for="department">Department</label>
+                    <input type="text" id="department" placeholder="Engineering" />
+                </div>
+                <div class="form-group">
+                    <label for="position">Position</label>
+                    <input type="text" id="position" placeholder="Senior Developer" />
+                </div>
+                <button class="btn-add" onclick="addEmployee()">Add Employee</button>
+            </div>
+        </div>
+
+        <!-- Modal for Enlarged QR Code -->
+        <div class="modal-overlay" id="qrModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Employee QR Code</h3>
+                    <button class="close-btn" onclick="closeQRModal()">&times;</button>
+                </div>
+                <div class="modal-qr" id="modalQRContainer"></div>
+                <div class="modal-info" id="modalInfo"></div>
+            </div>
+        </div>
+
+        <!-- Table Section -->
+        <div class="table-section">
+            <div class="table-header">
+                <h2>Employee Directory</h2>
+            </div>
+            <div class="table-wrapper">
+                <table id="employeeTable">
+                    <thead>
+                        <tr>
+                            <th>Employee ID</th>
+                            <th>First Name</th>
+                            <th>Last Name</th>
+                            <th>Department</th>
+                            <th>Position</th>
+                            <th>QR Code</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <div class="empty-icon">👥</div>
+                                    <div class="empty-message">No employees yet</div>
+                                    <div class="empty-hint">Add your first employee above to get started</div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        let employees = [];
+        let employeeCount = 0;
+
+        // Load employees from localStorage on page load
+        function loadEmployees() {
+            const saved = localStorage.getItem('employees');
+            if (saved) {
+                employees = JSON.parse(saved);
+                employeeCount = employees.length;
+                renderTable();
+                updateStats();
+            }
+        }
+
+        // Save employees to localStorage
+        function saveEmployees() {
+            localStorage.setItem('employees', JSON.stringify(employees));
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalEmployees').textContent = employees.length;
+            const departments = new Set(employees.map(e => e.department));
+            document.getElementById('totalDepartments').textContent = departments.size;
+        }
+
+        // Add new employee
+        function addEmployee() {
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const department = document.getElementById('department').value.trim();
+            const position = document.getElementById('position').value.trim();
+
+            if (!firstName || !lastName || !department || !position) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            employeeCount++;
+            const employeeId = 'EMP-' + String(employeeCount).padStart(3, '0');
+
+            const employee = {
+                id: employeeId,
+                firstName: firstName,
+                lastName: lastName,
+                department: department,
+                position: position
+            };
+
+            employees.push(employee);
+            saveEmployees();
+            renderTable();
+            updateStats();
+
+            // Clear form and refocus
+            document.getElementById('firstName').value = '';
+            document.getElementById('lastName').value = '';
+            document.getElementById('department').value = '';
+            document.getElementById('position').value = '';
+            document.getElementById('firstName').focus();
+        }
+
+        // Delete employee
+        function deleteEmployee(index) {
+            if (confirm('Are you sure you want to remove this employee?')) {
+                employees.splice(index, 1);
+                
+                // Renumber all employees
+                employees.forEach((employee, i) => {
+                    employee.id = 'EMP-' + String(i + 1).padStart(3, '0');
+                });
+                
+                employeeCount = employees.length;
+                saveEmployees();
+                renderTable();
+                updateStats();
+            }
+        }
+
+        // Generate QR code data for employee
+        function generateQRData(employee) {
+            return `ID:${employee.id}|Name:${employee.firstName} ${employee.lastName}|Dept:${employee.department}|Pos:${employee.position}`;
+        }
+
+        // Render table
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (employees.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <div class="empty-icon">👥</div>
+                                <div class="empty-message">No employees yet</div>
+                                <div class="empty-hint">Add your first employee above to get started</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            employees.forEach((employee, index) => {
+                const row = document.createElement('tr');
+                const qrContainerId = `qr-${index}`;
+
+                row.innerHTML = `
+                    <td class="employee-id">${employee.id}</td>
+                    <td>${employee.firstName}</td>
+                    <td>${employee.lastName}</td>
+                    <td>${employee.department}</td>
+                    <td>${employee.position}</td>
+                    <td class="qr-cell">
+                        <div class="qr-container clickable" id="${qrContainerId}" onclick="openQRModal(employees[${index}])"></div>
+                    </td>
+                    <td>
+                        <button class="btn-delete" onclick="deleteEmployee(${index})">Remove</button>
+                    </td>
+                `;
+
+                tbody.appendChild(row);
+
+                // Generate QR code
+                setTimeout(() => {
+                    const container = document.getElementById(qrContainerId);
+                    if (container) {
+                        container.innerHTML = '';
+                        new QRCode(container, {
+                            text: generateQRData(employee),
+                            width: 70,
+                            height: 70,
+                            colorDark: '#1e40af',
+                            colorLight: '#ffffff',
+                            correctLevel: QRCode.CorrectLevel.H
+                        });
+                    }
+                }, 0);
+            });
+        }
+
+        // Open QR Code Modal
+        function openQRModal(employee) {
+            const modal = document.getElementById('qrModal');
+            const qrContainer = document.getElementById('modalQRContainer');
+            const infoContainer = document.getElementById('modalInfo');
+
+            // Clear previous content
+            qrContainer.innerHTML = '';
+
+            // Generate larger QR code
+            new QRCode(qrContainer, {
+                text: generateQRData(employee),
+                width: 250,
+                height: 250,
+                colorDark: '#1e40af',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            // Display employee info
+            infoContainer.innerHTML = `
+                <p><strong>Employee ID:</strong> ${employee.id}</p>
+                <p><strong>Name:</strong> ${employee.firstName} ${employee.lastName}</p>
+                <p><strong>Department:</strong> ${employee.department}</p>
+                <p><strong>Position:</strong> ${employee.position}</p>
+            `;
+
+            // Show modal
+            modal.classList.add('active');
+        }
+
+        // Close QR Code Modal
+        function closeQRModal() {
+            const modal = document.getElementById('qrModal');
+            modal.classList.remove('active');
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('qrModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeQRModal();
+            }
+        });
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.keyCode === 27) {
+                closeQRModal();
+            }
+        });
+
+        // Allow Enter key to add employee
+        document.addEventListener('keydown', function(e) {
+            if (e.keyCode === 13 && e.target.matches('input')) {
+                const position = document.getElementById('position');
+                if (position && position.value.trim()) {
+                    addEmployee();
+                }
+            }
+        });
+
+        // Initialize
+        loadEmployees();
+    </script>
+</body>
+</html>
